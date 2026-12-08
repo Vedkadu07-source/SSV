@@ -1059,7 +1059,7 @@ function Gallery() {
           </p>
           <div id="gallery-results">
             {count ? (
-              <div className="gallery-page-grid" data-count={count}>
+              <div className="gallery-page-grid">
                 {visibleItems.map((item) => "illustration" in item ? (
                   <IllustrationFigure key={item.illustration.filename} illustration={item.illustration} />
                 ) : (
