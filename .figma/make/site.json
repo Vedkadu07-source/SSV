@@ -1,0 +1,10 @@
+{
+  "description": "Explore SSV Pipes and Fittings’ products, manufacturing capabilities, company history, certifications and projects.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

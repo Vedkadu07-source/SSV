@@ -1,0 +1,64 @@
+node_modules/
+dist/
+build/
+.cache/
+.env*
+.vite/
+vite.config.*.timestamp-*
+*.tsbuildinfo
+*-debug.log*
+logs/
+*.log
+.claude-replay.*
+.tmp-*
+/.figma/design-context/
+
+# Platform-managed agentplat state, not project source. In the
+# client-initiated single-repo workspace layout (make's `Path: "."` spec) the
+# repo root IS the workspace root, so these land inside this repo rather than
+# beside it.
+/.plugins/
+/.opencode-skills/
+
+# Local tool caches and agent tooling
+/.pnpm-store/
+/node-compile-cache/
+/.agents/
+/skills-lock.json
+/.codex/
+/.aws/
+/.ssh/
+
+# Local configuration and credentials
+.envrc
+.npmrc
+.netrc
+*.local
+*.pem
+*.key
+*.pfx
+*.p12
+*.kdbx
+credentials.json
+secrets.json
+
+# Local backups, screenshots, and temporary files
+backup/
+backups/
+screenshots/
+artifacts/
+tmp/
+temp/
+*.bak
+*.tmp
+*.zip
+*.7z
+*.rar
+*.tar
+*.tar.gz
+*.tgz
+Screenshot*.png
+Screenshot*.jpg
+Screenshot*.jpeg
+Thumbs.db
+.DS_Store
