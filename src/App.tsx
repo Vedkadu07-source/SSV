@@ -1015,7 +1015,6 @@ function ProductDetail({ product, category, go }: { product: Product; category: 
 const galleryCategories = ["All", "Factory", "Manufacturing Machinery", "Products", "Laboratory", "Office"] as const;
 
 const galleryItems = [
-  { category: "Factory", kind: "other" },
   { category: "Manufacturing Machinery", illustration: companyIllustrations.machinery },
   {
     category: "Products",
@@ -1038,46 +1037,46 @@ const galleryItems = [
     },
   },
   { category: "Products", illustration: companyIllustrations.fittings },
-  { category: "Laboratory", kind: "other" },
-  { category: "Office", kind: "other" },
 ] as const;
 
 function Gallery() {
   const [filter, setFilter] = useState<(typeof galleryCategories)[number]>("All");
   const visibleItems = galleryItems.filter((item) => filter === "All" || filter === item.category);
+  const count = visibleItems.length;
+  const emptyMessage = "No photographs are available in this category yet.";
   return (
     <>
       <PageHero eyebrow="Gallery" title="A closer look at the SSV manufacturing environment." text="A responsive framework ready for authentic company facility, machinery, product, laboratory and office photography." />
-      <section className="section">
+      <section className="section gallery-section">
         <div className="shell">
-          <div className="gallery-filters">
+          <div className="gallery-filters" role="group" aria-label="Filter gallery">
             {galleryCategories.map((category) => (
-              <button type="button" aria-pressed={filter === category} onClick={() => setFilter(category)} key={category}>{category}</button>
+              <button type="button" aria-pressed={filter === category} aria-controls="gallery-results" onClick={() => setFilter(category)} key={category}>{category}</button>
             ))}
           </div>
-          <div className="gallery-page-grid">
-            {visibleItems.map((item) => {
-              if ("illustration" in item) {
-                return <IllustrationFigure key={item.illustration.filename} illustration={item.illustration} />;
-              }
-              if ("photo" in item) {
-                return (
+          <p className="sr-only" role="status">
+            {filter}: {count ? `${count} gallery ${count === 1 ? "item" : "items"}.` : emptyMessage}
+          </p>
+          <div id="gallery-results">
+            {count ? (
+              <div className="gallery-page-grid" data-count={count}>
+                {visibleItems.map((item) => "illustration" in item ? (
+                  <IllustrationFigure key={item.illustration.filename} illustration={item.illustration} />
+                ) : (
                   <figure className="gallery-photo" key={item.photo.src}>
                     <ProductPhoto photo={item.photo} />
                     <figcaption>{item.caption}</figcaption>
                   </figure>
-                );
-              }
-              return (
-                <div className="gallery-placeholder" key={item.category}>
-                  <ProductVisual kind={item.kind} />
-                  <span>{item.category}</span>
-                  <small>Authentic company photograph to be added</small>
-                </div>
-              );
-            })}
+                ))}
+              </div>
+            ) : (
+              <div className="gallery-empty">
+                <h2>{filter}</h2>
+                <p>{emptyMessage}</p>
+              </div>
+            )}
           </div>
-          <p className="gallery-note">Facility, machinery, laboratory and office photographs will be added when available.</p>
+          {filter === "All" && <p className="gallery-note">Facility, machinery, laboratory and office photographs will be added when available.</p>}
         </div>
       </section>
     </>
