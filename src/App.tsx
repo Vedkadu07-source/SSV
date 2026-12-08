@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, type RefObject, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 
 import { catalogue, cataloguePath, catalogueProducts, type Product, type ProductCategory, type ProductPhotograph } from "./catalogue";
 
@@ -105,92 +105,37 @@ type NavigationMenu = "about" | "products";
 type DisclosureMode = "hover" | "activated";
 type NavigationDisclosure = { menu: NavigationMenu; mode: DisclosureMode };
 
-type ProductFlyoutHandle = { closeDeepest: () => boolean };
-
-function ProductNavigation({ go, path, active, mode, trigger, flyout, onOpen, onClose }: {
+function ProductNavigation({ go, path, active, mode, trigger, onOpen, onClose }: {
   go: (to: string) => void;
   path: string;
   active: boolean;
   mode: DisclosureMode | null;
   trigger: RefObject<HTMLButtonElement | null>;
-  flyout: RefObject<ProductFlyoutHandle | null>;
   onOpen: (mode: DisclosureMode) => void;
   onClose: () => void;
 }) {
-  const [category, setCategory] = useState<ProductCategory | null>(null);
-  const [family, setFamily] = useState<Product | null>(null);
-  const panelRoot = useRef<HTMLDivElement>(null);
-  const restoringFocus = useRef(false);
-  const pendingFocus = useRef<{ id: string; into?: boolean } | null>(null);
-  const [focusRequest, requestFocus] = useState(0);
-
-  const categoryPanelId = (item: ProductCategory) => `catalogue-category-${item.slug}`;
-  const variantPanelId = (item: Product) => `catalogue-variants-${item.id}`;
-  const openerId = (id: string) => `catalogue-opener-${id}`;
-
-  function focusAfterRender(id: string, into = false) {
-    pendingFocus.current = { id, into };
-    requestFocus((current) => current + 1);
-  }
-
-  useLayoutEffect(() => {
-    if (!mode || !pendingFocus.current) return;
-    const { id, into } = pendingFocus.current;
-    pendingFocus.current = null;
-    const element = document.getElementById(id);
-    const target = into ? element?.querySelector<HTMLElement>(".products-item") : element;
-    restoringFocus.current = !into;
-    target?.focus();
-    restoringFocus.current = false;
-  }, [focusRequest, mode]);
-
-  function chooseCategory(item: ProductCategory, enter = false) {
-    if (item !== category) {
-      setCategory(item);
-      setFamily(null);
-    }
-    if (enter) focusAfterRender(categoryPanelId(item), true);
-  }
-
-  function chooseFamily(item: Product, enter = false) {
-    setFamily(item);
-    if (enter) focusAfterRender(variantPanelId(item), true);
-  }
-
-  function closeDeepest() {
-    if (family) {
-      setFamily(null);
-      focusAfterRender(openerId(family.id));
-      return true;
-    }
-    if (category) {
-      setCategory(null);
-      focusAfterRender(openerId(category.slug));
-      return true;
-    }
-    return false;
-  }
-
-  useImperativeHandle(flyout, () => ({ closeDeepest }));
+  const [category, setCategory] = useState<ProductCategory["slug"] | null>(null);
+  const [family, setFamily] = useState<string | null>(null);
 
   function open(nextMode: DisclosureMode) {
     if (!mode) {
       setCategory(null);
       setFamily(null);
-      pendingFocus.current = null;
     }
     onOpen(nextMode);
   }
 
-  function canHover(level: number) {
-    if (!isDesktopNavigation()) return false;
-    const focused = document.activeElement?.closest<HTMLElement>("[data-flyout-level]");
-    return !document.activeElement?.matches(":focus-visible") ||
-      !panelRoot.current?.contains(focused ?? null) || Number(focused?.dataset.flyoutLevel) <= level;
+  function toggleCategory(item: ProductCategory["slug"]) {
+    setCategory((current) => current === item ? null : item);
+    setFamily(null);
   }
 
+  const closeBranch = (openerId: string, close: () => void) => {
+    document.getElementById(openerId)?.focus();
+    close();
+  };
+
   const isCurrent = (item: Product | ProductCategory) => path === cataloguePath(item);
-  const level = family ? 3 : category ? 2 : 1;
 
   return (
     <div
@@ -218,104 +163,83 @@ function ProductNavigation({ go, path, active, mode, trigger, flyout, onOpen, on
       >
         Products <span aria-hidden="true">⌄</span>
       </button>
-      <div className="products-mega" id="products-navigation" hidden={!mode} ref={panelRoot} data-level={level}
-        onClick={(event) => {
-          if (event.target === event.currentTarget) onClose();
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "ArrowLeft" && isDesktopNavigation() && closeDeepest()) event.preventDefault();
-        }}
-      >
-        <div className="products-panel" role="group" aria-label="Product categories" data-flyout-level="1">
-          <ul className="products-list">
-            {catalogue.map((item) => {
-              const hasPanel = item.items.some((product) => !product.catalogueOnly);
-              if (!hasPanel) return (
-                <li key={item.slug}>
-                  <Link to={cataloguePath(item)} go={go} current={isCurrent(item)} className="products-item">{item.name}</Link>
-                </li>
-              );
-              return (
-                <li key={item.slug}>
-                  <button
-                    type="button"
-                    className="products-item products-opener"
-                    id={openerId(item.slug)}
-                    aria-expanded={mode !== null && category === item}
-                    aria-controls={categoryPanelId(item)}
-                    onPointerEnter={(event) => {
-                      if (event.pointerType === "mouse" && canHover(1)) chooseCategory(item);
-                    }}
-                    onFocus={() => {
-                      if (isDesktopNavigation() && !restoringFocus.current) chooseCategory(item);
-                    }}
-                    onClick={() => chooseCategory(item, true)}
-                    onKeyDown={(event) => {
-                      if (event.key !== "ArrowRight" || !isDesktopNavigation()) return;
-                      event.preventDefault();
-                      chooseCategory(item, true);
-                    }}
-                  >
-                    {item.name}<span className="products-chevron" aria-hidden="true" />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          <Link to="/products" go={go} current={path === "/products"} className="products-item products-overview">Products Overview</Link>
-        </div>
 
-        {catalogue.filter((item) => item.items.some((product) => !product.catalogueOnly)).map((item) => (
-          <div className="products-panel" key={item.slug} id={categoryPanelId(item)} role="group" aria-label={item.name}
-            data-flyout-level="2" hidden={category !== item}
-          >
-            <button className="products-back" type="button" onClick={closeDeepest}>← Back to categories</button>
-            <ul className="products-list">
-              {item.items.filter((product) => !product.catalogueOnly).map((product) => (
-                <li key={product.id}>
-                  {product.variants?.length ? (
-                    <button
-                      type="button"
-                      className="products-item products-opener"
-                      id={openerId(product.id)}
-                      aria-expanded={mode !== null && family === product}
-                      aria-controls={variantPanelId(product)}
-                      onPointerEnter={(event) => {
-                        if (event.pointerType === "mouse" && canHover(2)) chooseFamily(product);
-                      }}
-                      onFocus={() => {
-                        if (isDesktopNavigation() && !restoringFocus.current) chooseFamily(product);
-                      }}
-                      onClick={() => chooseFamily(product, true)}
-                      onKeyDown={(event) => {
-                        if (event.key !== "ArrowRight" || !isDesktopNavigation()) return;
-                        event.preventDefault();
-                        chooseFamily(product, true);
-                      }}
-                    >
-                      {product.navigationLabel ?? product.name}<span className="products-chevron" aria-hidden="true" />
+      <div className="dropdown products-dropdown" id="products-navigation" inert={mode === null}>
+        <ul aria-label="Product categories">
+          {catalogue.map((item) => {
+            const children = item.items.filter((product) => !product.catalogueOnly);
+            if (!children.length) return (
+              <li key={item.slug}>
+                <Link to={cataloguePath(item)} go={go} current={isCurrent(item)} className="products-row">{item.name}</Link>
+              </li>
+            );
+
+            const categoryId = `products-category-${item.slug}`;
+            const categoryButtonId = `${categoryId}-button`;
+            const categoryExpanded = mode !== null && category === item.slug;
+            return (
+              <li key={item.slug}>
+                <button
+                  type="button"
+                  id={categoryButtonId}
+                  className="products-row"
+                  aria-expanded={categoryExpanded}
+                  aria-controls={categoryId}
+                  onClick={() => toggleCategory(item.slug)}
+                >
+                  {item.name}<span className="products-chevron" aria-hidden="true" />
+                </button>
+                <ul className="products-children" id={categoryId} aria-labelledby={categoryButtonId} hidden={!categoryExpanded}>
+                  {children.map((product) => {
+                    if (!product.variants?.length) return (
+                      <li key={product.id}>
+                        <Link to={cataloguePath(product)} go={go} current={isCurrent(product)} className="products-row">
+                          {product.navigationLabel ?? product.name}
+                        </Link>
+                      </li>
+                    );
+
+                    const variantId = `products-variants-${product.id}`;
+                    const variantButtonId = `${variantId}-button`;
+                    const familyExpanded = categoryExpanded && family === product.id;
+                    return (
+                      <li key={product.id}>
+                        <button
+                          type="button"
+                          id={variantButtonId}
+                          className="products-row"
+                          aria-expanded={familyExpanded}
+                          aria-controls={variantId}
+                          onClick={() => setFamily((current) => current === product.id ? null : product.id)}
+                        >
+                          {product.navigationLabel ?? product.name}<span className="products-chevron" aria-hidden="true" />
+                        </button>
+                        <ul className="products-children" id={variantId} aria-labelledby={variantButtonId} hidden={!familyExpanded}>
+                          {product.variants.map((variant) => (
+                            <li key={variant.id}>
+                              <Link to={cataloguePath(variant)} go={go} current={isCurrent(variant)} className="products-row">{variant.name}</Link>
+                            </li>
+                          ))}
+                          <li className="products-back">
+                            <button className="products-row" type="button" onClick={() => closeBranch(variantButtonId, () => setFamily(null))}>
+                              Back to {item.name}
+                            </button>
+                          </li>
+                        </ul>
+                      </li>
+                    );
+                  })}
+                  <li className="products-back">
+                    <button className="products-row" type="button" onClick={() => closeBranch(categoryButtonId, () => toggleCategory(item.slug))}>
+                      Back to categories
                     </button>
-                  ) : (
-                    <Link to={cataloguePath(product)} go={go} current={isCurrent(product)} className="products-item">{product.navigationLabel ?? product.name}</Link>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-
-        {catalogueProducts.filter((item) => item.variants?.length).map((item) => (
-          <div className="products-panel" key={item.id} id={variantPanelId(item)} role="group" aria-label={item.name}
-            data-flyout-level="3" hidden={family !== item}
-          >
-            <button className="products-back" type="button" onClick={closeDeepest}>← Back to {category?.name}</button>
-            <ul className="products-list">
-              {item.variants?.map((variant) => (
-                <li key={variant.id}><Link to={cataloguePath(variant)} go={go} current={isCurrent(variant)} className="products-item">{variant.name}</Link></li>
-              ))}
-            </ul>
-          </div>
-        ))}
+                  </li>
+                </ul>
+              </li>
+            );
+          })}
+          <li><Link to="/products" go={go} current={path === "/products"} className="products-row">Products Overview</Link></li>
+        </ul>
       </div>
     </div>
   );
@@ -328,7 +252,6 @@ function Header({ go, path }: { go: (to: string) => void; path: string }) {
   const mobileTrigger = useRef<HTMLButtonElement>(null);
   const aboutTrigger = useRef<HTMLButtonElement>(null);
   const productsTrigger = useRef<HTMLButtonElement>(null);
-  const productFlyout = useRef<ProductFlyoutHandle>(null);
 
   const close = () => {
     setDisclosure(null);
@@ -360,7 +283,7 @@ function Header({ go, path }: { go: (to: string) => void; path: string }) {
     const onBreakpointChange = () => {
       const focused = document.activeElement;
       if (!desktop.matches && nav.current?.contains(focused)) mobileTrigger.current?.focus();
-      else if (desktop.matches && (focused === mobileTrigger.current || focused?.closest("#main-navigation .dropdown, #main-navigation .products-mega"))) {
+      else if (desktop.matches && (focused === mobileTrigger.current || focused?.closest("#main-navigation .dropdown"))) {
         nav.current?.querySelector<HTMLAnchorElement>("a")?.focus();
       }
       setDisclosure(null);
@@ -389,7 +312,6 @@ function Header({ go, path }: { go: (to: string) => void; path: string }) {
     const onEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || event.repeat) return;
       event.preventDefault();
-      if (disclosure?.menu === "products" && productFlyout.current?.closeDeepest()) return;
       if (disclosure) {
         setDisclosure(null);
         trigger?.focus();
@@ -462,12 +384,14 @@ function Header({ go, path }: { go: (to: string) => void; path: string }) {
               </div>
             </div>
             <ProductNavigation
-              go={navigate}
+              go={(to) => {
+                if (to === path) (open ? mobileTrigger : productsTrigger).current?.focus({ preventScroll: true });
+                navigate(to);
+              }}
               path={path}
               active={productsActive}
               mode={productsMode}
               trigger={productsTrigger}
-              flyout={productFlyout}
               onOpen={(mode) => openDisclosure("products", mode)}
               onClose={() => closeDisclosure("products")}
             />
