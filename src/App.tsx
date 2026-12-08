@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 
 type Product = {
   name: string;
@@ -175,50 +175,40 @@ function HeaderLogos({ go }: { go: (to: string) => void }) {
   );
 }
 
-function ProductNavigation({ go, path, active }: { go: (to: string) => void; path: string; active: boolean }) {
-  const [mode, setMode] = useState<"hover" | "click" | null>(null);
+const desktopNavigationQuery = "(min-width: 821px)";
+const isDesktopNavigation = () => window.matchMedia(desktopNavigationQuery).matches;
+
+type NavigationMenu = "about" | "products";
+type DisclosureMode = "hover" | "activated";
+type NavigationDisclosure = { menu: NavigationMenu; mode: DisclosureMode };
+
+function ProductNavigation({ go, path, active, mode, trigger, onOpen, onClose }: {
+  go: (to: string) => void;
+  path: string;
+  active: boolean;
+  mode: DisclosureMode | null;
+  trigger: RefObject<HTMLButtonElement | null>;
+  onOpen: (mode: DisclosureMode) => void;
+  onClose: () => void;
+}) {
   const [selected, setSelected] = useState<number | null>(null);
   const [variantsOpen, setVariantsOpen] = useState(false);
-  const group = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const isDesktop = () => window.matchMedia("(min-width: 821px)").matches;
-  const navigate = (to: string) => {
-    setMode(null);
-    go(to);
+  const open = (nextMode: DisclosureMode) => {
+    if (!mode) {
+      setSelected(isDesktopNavigation() ? 0 : null);
+      setVariantsOpen(false);
+    }
+    onOpen(nextMode);
   };
-
-  useEffect(() => {
-    setMode(null);
-  }, [path]);
-
-  useEffect(() => {
-    if (!mode) return;
-    const onOutsidePointer = (event: PointerEvent) => {
-      if (!group.current?.contains(event.target as Node)) setMode(null);
-    };
-    const onEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      setMode(null);
-      if (group.current?.contains(document.activeElement)) trigger.current?.focus();
-      event.preventDefault();
-    };
-    document.addEventListener("pointerdown", onOutsidePointer);
-    document.addEventListener("keydown", onEscape);
-    return () => {
-      document.removeEventListener("pointerdown", onOutsidePointer);
-      document.removeEventListener("keydown", onEscape);
-    };
-  }, [mode]);
 
   return (
     <div
       className="nav-group products-nav"
-      ref={group}
-      onPointerLeave={() => {
-        if (mode === "hover" && !group.current?.contains(document.activeElement)) setMode(null);
+      onPointerLeave={(event) => {
+        if (mode === "hover" && !event.currentTarget.contains(document.activeElement)) onClose();
       }}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setMode(null);
+        if (isDesktopNavigation() && !event.currentTarget.contains(event.relatedTarget)) onClose();
       }}
     >
       <button
@@ -228,21 +218,11 @@ function ProductNavigation({ go, path, active }: { go: (to: string) => void; pat
         aria-expanded={mode !== null}
         aria-controls="products-navigation"
         onPointerEnter={(event) => {
-          if (event.pointerType !== "mouse" || !isDesktop() || mode) return;
-          setSelected(0);
-          setVariantsOpen(false);
-          setMode("hover");
+          if (event.pointerType === "mouse" && isDesktopNavigation() && !mode) open("hover");
         }}
-        onClick={() => {
-          if (mode === "click") {
-            setMode(null);
-          } else {
-            if (!mode) {
-              setSelected(isDesktop() ? 0 : null);
-              setVariantsOpen(false);
-            }
-            setMode("click");
-          }
+        onClick={(event) => {
+          if (mode === "activated" || (mode && event.detail === 0)) onClose();
+          else open("activated");
         }}
       >
         Products <span aria-hidden="true">⌄</span>
@@ -250,7 +230,7 @@ function ProductNavigation({ go, path, active }: { go: (to: string) => void; pat
       <div className="products-mega" id="products-navigation" hidden={!mode}>
         {productMenu.map((category, index) => {
           const categoryId = `products-category-${index}`;
-          const expanded = selected === index;
+          const expanded = mode !== null && selected === index;
           return (
             <div key={category.href} className="products-category">
               <button
@@ -260,48 +240,52 @@ function ProductNavigation({ go, path, active }: { go: (to: string) => void; pat
                 aria-expanded={expanded}
                 aria-controls={`${categoryId}-panel`}
                 onPointerEnter={(event) => {
-                  if (event.pointerType === "mouse" && isDesktop() && !document.activeElement?.closest(".products-panel")) {
+                  if (event.pointerType === "mouse" && isDesktopNavigation() && !document.activeElement?.closest(".products-panel")) {
                     setSelected(index);
                   }
                 }}
-                onClick={() => setSelected(expanded && !isDesktop() ? null : index)}
+                onClick={() => setSelected(expanded && !isDesktopNavigation() ? null : index)}
               >
                 {category.label}<span className="products-chevron" aria-hidden="true" />
               </button>
               <div className="products-panel" id={`${categoryId}-panel`} role="group" aria-labelledby={categoryId} hidden={!expanded}>
                 <ul className="products-list">
-                  {category.items.map(({ label, slug, variants }) => (
-                    <li key={label}>
-                      <div className="products-item-row">
-                        <Link to={slug ? `/products/${slug}` : category.href} go={navigate} className="products-item">
-                          {label}
-                        </Link>
+                  {category.items.map(({ label, slug, variants }) => {
+                    const to = slug ? `/products/${slug}` : category.href;
+                    const current = path === to && (Boolean(slug) || label === category.label);
+                    return (
+                      <li key={label}>
+                        <div className="products-item-row">
+                          <Link to={to} go={go} current={current} className="products-item">
+                            {label}
+                          </Link>
+                          {variants && (
+                            <button
+                              type="button"
+                              className="products-variants-toggle"
+                              aria-label={`${label} variants`}
+                              aria-expanded={expanded && variantsOpen}
+                              aria-controls="g-pvc-pipe-variants"
+                              onClick={() => setVariantsOpen(!variantsOpen)}
+                            >
+                              <span className="products-chevron" aria-hidden="true" />
+                            </button>
+                          )}
+                        </div>
                         {variants && (
-                          <button
-                            type="button"
-                            className="products-variants-toggle"
-                            aria-label={`${label} variants`}
-                            aria-expanded={variantsOpen}
-                            aria-controls="g-pvc-pipe-variants"
-                            onClick={() => setVariantsOpen(!variantsOpen)}
-                          >
-                            <span className="products-chevron" aria-hidden="true" />
-                          </button>
+                          <ul className="products-variants" id="g-pvc-pipe-variants" aria-label={`${label} variants`} hidden={!expanded || !variantsOpen}>
+                            {variants.map((variant) => <li key={variant}><Link to={category.href} go={go}>{variant}</Link></li>)}
+                          </ul>
                         )}
-                      </div>
-                      {variants && (
-                        <ul className="products-variants" id="g-pvc-pipe-variants" aria-label={`${label} variants`} hidden={!variantsOpen}>
-                          {variants.map((variant) => <li key={variant}><Link to={category.href} go={navigate}>{variant}</Link></li>)}
-                        </ul>
-                      )}
-                    </li>
-                  ))}
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             </div>
           );
         })}
-        <Link to="/products" go={navigate} className="products-overview">Products Overview <Arrow /></Link>
+        <Link to="/products" go={go} current={path === "/products"} className="products-overview">Products Overview <Arrow /></Link>
       </div>
     </div>
   );
@@ -309,12 +293,92 @@ function ProductNavigation({ go, path, active }: { go: (to: string) => void; pat
 
 function Header({ go, path }: { go: (to: string) => void; path: string }) {
   const [open, setOpen] = useState(false);
-  const close = () => setOpen(false);
+  const [disclosure, setDisclosure] = useState<NavigationDisclosure | null>(null);
+  const nav = useRef<HTMLElement>(null);
+  const mobileTrigger = useRef<HTMLButtonElement>(null);
+  const aboutTrigger = useRef<HTMLButtonElement>(null);
+  const productsTrigger = useRef<HTMLButtonElement>(null);
+
+  const close = () => {
+    setDisclosure(null);
+    setOpen(false);
+  };
   const navigate = (to: string) => {
     close();
     go(to);
   };
-  const active = (href: string) => path === href || (href !== "/" && path.startsWith(href));
+  const closeDisclosure = (menu: NavigationMenu) => {
+    setDisclosure((current) => current?.menu === menu ? null : current);
+  };
+  const openDisclosure = (menu: NavigationMenu, mode: DisclosureMode) => {
+    if (mode === "hover" && disclosure && disclosure.menu !== menu) {
+      const previous = disclosure.menu === "about" ? aboutTrigger.current : productsTrigger.current;
+      // Keep keyboard focus in a disclosure panel when the pointer passes another trigger.
+      if (document.activeElement !== previous && previous?.parentElement?.contains(document.activeElement)) return;
+    }
+    setDisclosure({ menu, mode });
+  };
+
+  useEffect(() => {
+    setDisclosure(null);
+    setOpen(false);
+  }, [path]);
+
+  useEffect(() => {
+    const desktop = window.matchMedia(desktopNavigationQuery);
+    const onBreakpointChange = () => {
+      const focused = document.activeElement;
+      if (!desktop.matches && nav.current?.contains(focused)) mobileTrigger.current?.focus();
+      else if (desktop.matches && (focused === mobileTrigger.current || focused?.closest("#main-navigation .dropdown, #main-navigation .products-mega"))) {
+        nav.current?.querySelector<HTMLAnchorElement>("a")?.focus();
+      }
+      setDisclosure(null);
+      setOpen(false);
+    };
+    desktop.addEventListener("change", onBreakpointChange);
+    return () => desktop.removeEventListener("change", onBreakpointChange);
+  }, []);
+
+  useEffect(() => {
+    if (!open && !disclosure) return;
+    const trigger = disclosure?.menu === "about" ? aboutTrigger.current : productsTrigger.current;
+    const onOutsideClick = (event: MouseEvent) => {
+      if (!(event.target instanceof Node)) return;
+      if (aboutTrigger.current?.contains(event.target) || productsTrigger.current?.contains(event.target)) return;
+      const focused = document.activeElement;
+      if (open && !nav.current?.contains(event.target) && !mobileTrigger.current?.contains(event.target)) {
+        setDisclosure(null);
+        setOpen(false);
+        if (focused === document.body || nav.current?.contains(focused)) mobileTrigger.current?.focus({ preventScroll: true });
+      } else if (disclosure && !trigger?.parentElement?.contains(event.target)) {
+        setDisclosure(null);
+        if (open && (focused === document.body || trigger?.parentElement?.contains(focused))) trigger?.focus({ preventScroll: true });
+      }
+    };
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || event.repeat) return;
+      if (disclosure) {
+        setDisclosure(null);
+        trigger?.focus();
+      } else {
+        setOpen(false);
+        mobileTrigger.current?.focus();
+      }
+      event.preventDefault();
+    };
+    document.addEventListener("click", onOutsideClick);
+    document.addEventListener("keydown", onEscape);
+    return () => {
+      document.removeEventListener("click", onOutsideClick);
+      document.removeEventListener("keydown", onEscape);
+    };
+  }, [open, disclosure]);
+
+  const aboutMode = disclosure?.menu === "about" ? disclosure.mode : null;
+  const productsMode = disclosure?.menu === "products" ? disclosure.mode : null;
+  const aboutActive = aboutMenu.some(([, href]) => path === href);
+  const productsActive = path === "/products" || path.startsWith("/products/");
+
   return (
     <>
       <div className="topbar">
@@ -323,26 +387,60 @@ function Header({ go, path }: { go: (to: string) => void; path: string }) {
           <span>Lote-Parshuram MIDC, Maharashtra, India</span>
         </div>
       </div>
-      <header className="header">
+      <header className="header" onBlur={(event) => {
+        if (open && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) close();
+      }}>
         <div className="shell header-inner">
           <HeaderLogos go={navigate} />
-          <button type="button" className="menu-toggle" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="main-navigation" aria-label="Toggle navigation">
+          <button type="button" className="menu-toggle" ref={mobileTrigger} onClick={() => {
+            if (open) close();
+            else setOpen(true);
+          }} aria-expanded={open} aria-controls="main-navigation" aria-label="Toggle navigation">
             <span /><span /><span />
           </button>
-          <nav id="main-navigation" className={open ? "nav open" : "nav"} aria-label="Main navigation">
-            <Link to="/" go={go} onClick={close} className={active("/") ? "active" : ""}>Home</Link>
-            <div className="nav-group">
-              <button className={active("/about") || active("/journey") || active("/mission") || active("/infrastructure") || active("/quality") ? "active" : ""}>
-                About Us <span>⌄</span>
+          <nav id="main-navigation" className={open ? "nav open" : "nav"} ref={nav} aria-label="Main navigation">
+            <Link to="/" go={navigate} current={path === "/"}>Home</Link>
+            <div
+              className="nav-group"
+              onPointerLeave={(event) => {
+                if (aboutMode === "hover" && !event.currentTarget.contains(document.activeElement)) closeDisclosure("about");
+              }}
+              onBlur={(event) => {
+                if (isDesktopNavigation() && !event.currentTarget.contains(event.relatedTarget)) closeDisclosure("about");
+              }}
+            >
+              <button
+                type="button"
+                ref={aboutTrigger}
+                className={aboutActive ? "active" : ""}
+                aria-expanded={aboutMode !== null}
+                aria-controls="about-navigation"
+                onPointerEnter={(event) => {
+                  if (event.pointerType === "mouse" && isDesktopNavigation() && !aboutMode) openDisclosure("about", "hover");
+                }}
+                onClick={(event) => {
+                  if (aboutMode === "activated" || (aboutMode && event.detail === 0)) closeDisclosure("about");
+                  else openDisclosure("about", "activated");
+                }}
+              >
+                About Us <span aria-hidden="true">⌄</span>
               </button>
-              <div className="dropdown">
-                {aboutMenu.map(([label, href]) => <Link key={href} to={href} go={go} onClick={close}>{label}</Link>)}
+              <div className="dropdown" id="about-navigation" inert={aboutMode === null}>
+                {aboutMenu.map(([label, href]) => <Link key={href} to={href} go={navigate} current={path === href}>{label}</Link>)}
               </div>
             </div>
-            <ProductNavigation go={navigate} path={path} active={active("/products")} />
-            <Link to="/gallery" go={go} onClick={close} className={active("/gallery") ? "active" : ""}>Gallery</Link>
-            <Link to="/certifications-awards" go={go} onClick={close} className={active("/certifications") ? "active" : ""}>Certifications &amp; Awards</Link>
-            <Link to="/contact" go={go} onClick={close} className={active("/contact") ? "active" : ""}>Contact Us</Link>
+            <ProductNavigation
+              go={navigate}
+              path={path}
+              active={productsActive}
+              mode={productsMode}
+              trigger={productsTrigger}
+              onOpen={(mode) => openDisclosure("products", mode)}
+              onClose={() => closeDisclosure("products")}
+            />
+            <Link to="/gallery" go={navigate} current={path === "/gallery"}>Gallery</Link>
+            <Link to="/certifications-awards" go={navigate} current={path === "/certifications-awards"}>Certifications &amp; Awards</Link>
+            <Link to="/contact" go={navigate} current={path === "/contact"}>Contact Us</Link>
           </nav>
         </div>
       </header>
