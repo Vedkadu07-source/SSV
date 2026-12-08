@@ -1,89 +1,12 @@
-import { type CSSProperties, type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, type RefObject, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 
-type Product = {
-  name: string;
-  slug: string;
-  type: ProductCategory;
-};
-
-type ProductCategory = "Pipes" | "Pipe Fittings" | "Water Tanks" | "PP Ropes";
-
-const products: Product[] = [
-  { name: "HDPE Pipes", slug: "hdpe-pipes", type: "Pipes" },
-  { name: "HDPE PLB Duct Pipes", slug: "hdpe-plb-duct-pipes", type: "Pipes" },
-  { name: "HDPE Sprinkler Pipes", slug: "hdpe-sprinkler-pipes", type: "Pipes" },
-  { name: "MDPE Pipes", slug: "mdpe-pipes", type: "Pipes" },
-  { name: "PE Gas Pipes", slug: "pe-gas-pipes", type: "Pipes" },
-  { name: "PPR Pipes", slug: "ppr-pipes", type: "Pipes" },
-  { name: "Garden Pipes", slug: "garden-pipes", type: "Pipes" },
-  { name: "Electrofusion Fittings", slug: "electrofusion-fittings", type: "Pipe Fittings" },
-  { name: "Fabricated HDPE Fittings", slug: "fabricated-hdpe-fittings", type: "Pipe Fittings" },
-  { name: "HDPE Butt Fusion Fittings", slug: "hdpe-butt-fusion-fittings", type: "Pipe Fittings" },
-  { name: "HDPE Spigot Fittings", slug: "hdpe-spigot-fittings", type: "Pipe Fittings" },
-  { name: "PP Compression Fittings", slug: "pp-compression-fittings", type: "Pipe Fittings" },
-  { name: "PPR Pipe Fittings", slug: "ppr-pipe-fittings", type: "Pipe Fittings" },
-  { name: "Sprinkler Pipe Fittings", slug: "sprinkler-pipe-fittings", type: "Pipe Fittings" },
-  { name: "Water Tanks", slug: "water-storage-tanks", type: "Water Tanks" },
-  { name: "PP Ropes", slug: "pp-ropes", type: "PP Ropes" },
-];
+import { catalogue, cataloguePath, catalogueProducts, type Product, type ProductCategory, type ProductPhotograph } from "./catalogue";
 
 const aboutMenu = [
   ["About Us", "/about"],
   ["Our Journey", "/journey"],
   ["Mission & Vision", "/mission-vision"],
   ["Infrastructure & Facilities", "/infrastructure"],
-];
-
-type MenuProduct = {
-  label: string;
-  slug?: string;
-  variants?: string[];
-};
-
-const productMenu: { label: string; href: string; items: MenuProduct[] }[] = [
-  {
-    label: "Pipes",
-    href: "/products/pipes",
-    items: [
-      { label: "HDPE Pipes", slug: "hdpe-pipes" },
-      { label: "MDPE Pipes", slug: "mdpe-pipes" },
-      { label: "Sprinkler Pipes", slug: "hdpe-sprinkler-pipes" },
-      { label: "PLB Duct Pipes", slug: "hdpe-plb-duct-pipes" },
-      { label: "PE Gas Pipes", slug: "pe-gas-pipes" },
-      { label: "PPR-C Pipes", slug: "ppr-pipes" },
-      {
-        label: "G PVC Pipes",
-        variants: ["Mayur Ruftuff", "Mayur Premium", "Mayur Plus", "Mayur Foam", "Mayur Zebra", "Mayur Black", "Mayur Braided"],
-      },
-    ],
-  },
-  {
-    label: "Pipe Fittings",
-    href: "/products/pipe-fittings",
-    items: [
-      { label: "HDPE Butt-fusion Joints", slug: "hdpe-butt-fusion-fittings" },
-      { label: "HDPE Spigot Fittings", slug: "hdpe-spigot-fittings" },
-      { label: "HDPE Fabricated Fittings", slug: "fabricated-hdpe-fittings" },
-      { label: "Electro-fusion Fittings", slug: "electrofusion-fittings" },
-      { label: "Compression Fittings", slug: "pp-compression-fittings" },
-      { label: "Sprinkler Pipe Fittings", slug: "sprinkler-pipe-fittings" },
-      { label: "PPR-C Pipe Fittings", slug: "ppr-pipe-fittings" },
-    ],
-  },
-  {
-    label: "Water Tanks",
-    href: "/products/water-tanks",
-    items: [
-      { label: "Overhead Vertical Water Tank" },
-      { label: "Loft Tank" },
-      { label: "Underground Water Tank" },
-    ],
-  },
-  {
-    label: "P.P. Ropes",
-    href: "/products/pp-ropes",
-    items: [{ label: "P.P. Ropes" }],
-  },
 ];
 
 function usePath() {
@@ -182,24 +105,92 @@ type NavigationMenu = "about" | "products";
 type DisclosureMode = "hover" | "activated";
 type NavigationDisclosure = { menu: NavigationMenu; mode: DisclosureMode };
 
-function ProductNavigation({ go, path, active, mode, trigger, onOpen, onClose }: {
+type ProductFlyoutHandle = { closeDeepest: () => boolean };
+
+function ProductNavigation({ go, path, active, mode, trigger, flyout, onOpen, onClose }: {
   go: (to: string) => void;
   path: string;
   active: boolean;
   mode: DisclosureMode | null;
   trigger: RefObject<HTMLButtonElement | null>;
+  flyout: RefObject<ProductFlyoutHandle | null>;
   onOpen: (mode: DisclosureMode) => void;
   onClose: () => void;
 }) {
-  const [selected, setSelected] = useState<number | null>(null);
-  const [variantsOpen, setVariantsOpen] = useState(false);
-  const open = (nextMode: DisclosureMode) => {
+  const [category, setCategory] = useState<ProductCategory | null>(null);
+  const [family, setFamily] = useState<Product | null>(null);
+  const panelRoot = useRef<HTMLDivElement>(null);
+  const restoringFocus = useRef(false);
+  const pendingFocus = useRef<{ id: string; into?: boolean } | null>(null);
+  const [focusRequest, requestFocus] = useState(0);
+
+  const categoryPanelId = (item: ProductCategory) => `catalogue-category-${item.slug}`;
+  const variantPanelId = (item: Product) => `catalogue-variants-${item.id}`;
+  const openerId = (id: string) => `catalogue-opener-${id}`;
+
+  function focusAfterRender(id: string, into = false) {
+    pendingFocus.current = { id, into };
+    requestFocus((current) => current + 1);
+  }
+
+  useLayoutEffect(() => {
+    if (!mode || !pendingFocus.current) return;
+    const { id, into } = pendingFocus.current;
+    pendingFocus.current = null;
+    const element = document.getElementById(id);
+    const target = into ? element?.querySelector<HTMLElement>(".products-item") : element;
+    restoringFocus.current = !into;
+    target?.focus();
+    restoringFocus.current = false;
+  }, [focusRequest, mode]);
+
+  function chooseCategory(item: ProductCategory, enter = false) {
+    if (item !== category) {
+      setCategory(item);
+      setFamily(null);
+    }
+    if (enter) focusAfterRender(categoryPanelId(item), true);
+  }
+
+  function chooseFamily(item: Product, enter = false) {
+    setFamily(item);
+    if (enter) focusAfterRender(variantPanelId(item), true);
+  }
+
+  function closeDeepest() {
+    if (family) {
+      setFamily(null);
+      focusAfterRender(openerId(family.id));
+      return true;
+    }
+    if (category) {
+      setCategory(null);
+      focusAfterRender(openerId(category.slug));
+      return true;
+    }
+    return false;
+  }
+
+  useImperativeHandle(flyout, () => ({ closeDeepest }));
+
+  function open(nextMode: DisclosureMode) {
     if (!mode) {
-      setSelected(isDesktopNavigation() ? 0 : null);
-      setVariantsOpen(false);
+      setCategory(null);
+      setFamily(null);
+      pendingFocus.current = null;
     }
     onOpen(nextMode);
-  };
+  }
+
+  function canHover(level: number) {
+    if (!isDesktopNavigation()) return false;
+    const focused = document.activeElement?.closest<HTMLElement>("[data-flyout-level]");
+    return !document.activeElement?.matches(":focus-visible") ||
+      !panelRoot.current?.contains(focused ?? null) || Number(focused?.dataset.flyoutLevel) <= level;
+  }
+
+  const isCurrent = (item: Product | ProductCategory) => path === cataloguePath(item);
+  const level = family ? 3 : category ? 2 : 1;
 
   return (
     <div
@@ -208,7 +199,7 @@ function ProductNavigation({ go, path, active, mode, trigger, onOpen, onClose }:
         if (mode === "hover" && !event.currentTarget.contains(document.activeElement)) onClose();
       }}
       onBlur={(event) => {
-        if (isDesktopNavigation() && !event.currentTarget.contains(event.relatedTarget)) onClose();
+        if (isDesktopNavigation() && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) onClose();
       }}
     >
       <button
@@ -227,65 +218,104 @@ function ProductNavigation({ go, path, active, mode, trigger, onOpen, onClose }:
       >
         Products <span aria-hidden="true">⌄</span>
       </button>
-      <div className="products-mega" id="products-navigation" hidden={!mode}>
-        {productMenu.map((category, index) => {
-          const categoryId = `products-category-${index}`;
-          const expanded = mode !== null && selected === index;
-          return (
-            <div key={category.href} className="products-category">
-              <button
-                type="button"
-                id={categoryId}
-                className="products-category-toggle"
-                aria-expanded={expanded}
-                aria-controls={`${categoryId}-panel`}
-                onPointerEnter={(event) => {
-                  if (event.pointerType === "mouse" && isDesktopNavigation() && !document.activeElement?.closest(".products-panel")) {
-                    setSelected(index);
-                  }
-                }}
-                onClick={() => setSelected(expanded && !isDesktopNavigation() ? null : index)}
-              >
-                {category.label}<span className="products-chevron" aria-hidden="true" />
-              </button>
-              <div className="products-panel" id={`${categoryId}-panel`} role="group" aria-labelledby={categoryId} hidden={!expanded}>
-                <ul className="products-list">
-                  {category.items.map(({ label, slug, variants }) => {
-                    const to = slug ? `/products/${slug}` : category.href;
-                    const current = path === to && (Boolean(slug) || label === category.label);
-                    return (
-                      <li key={label}>
-                        <div className="products-item-row">
-                          <Link to={to} go={go} current={current} className="products-item">
-                            {label}
-                          </Link>
-                          {variants && (
-                            <button
-                              type="button"
-                              className="products-variants-toggle"
-                              aria-label={`${label} variants`}
-                              aria-expanded={expanded && variantsOpen}
-                              aria-controls="g-pvc-pipe-variants"
-                              onClick={() => setVariantsOpen(!variantsOpen)}
-                            >
-                              <span className="products-chevron" aria-hidden="true" />
-                            </button>
-                          )}
-                        </div>
-                        {variants && (
-                          <ul className="products-variants" id="g-pvc-pipe-variants" aria-label={`${label} variants`} hidden={!expanded || !variantsOpen}>
-                            {variants.map((variant) => <li key={variant}><Link to={category.href} go={go}>{variant}</Link></li>)}
-                          </ul>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            </div>
-          );
-        })}
-        <Link to="/products" go={go} current={path === "/products"} className="products-overview">Products Overview <Arrow /></Link>
+      <div className="products-mega" id="products-navigation" hidden={!mode} ref={panelRoot} data-level={level}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) onClose();
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowLeft" && isDesktopNavigation() && closeDeepest()) event.preventDefault();
+        }}
+      >
+        <div className="products-panel" role="group" aria-label="Product categories" data-flyout-level="1">
+          <ul className="products-list">
+            {catalogue.map((item) => {
+              const hasPanel = item.items.some((product) => !product.catalogueOnly);
+              if (!hasPanel) return (
+                <li key={item.slug}>
+                  <Link to={cataloguePath(item)} go={go} current={isCurrent(item)} className="products-item">{item.name}</Link>
+                </li>
+              );
+              return (
+                <li key={item.slug}>
+                  <button
+                    type="button"
+                    className="products-item products-opener"
+                    id={openerId(item.slug)}
+                    aria-expanded={mode !== null && category === item}
+                    aria-controls={categoryPanelId(item)}
+                    onPointerEnter={(event) => {
+                      if (event.pointerType === "mouse" && canHover(1)) chooseCategory(item);
+                    }}
+                    onFocus={() => {
+                      if (isDesktopNavigation() && !restoringFocus.current) chooseCategory(item);
+                    }}
+                    onClick={() => chooseCategory(item, true)}
+                    onKeyDown={(event) => {
+                      if (event.key !== "ArrowRight" || !isDesktopNavigation()) return;
+                      event.preventDefault();
+                      chooseCategory(item, true);
+                    }}
+                  >
+                    {item.name}<span className="products-chevron" aria-hidden="true" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <Link to="/products" go={go} current={path === "/products"} className="products-item products-overview">Products Overview</Link>
+        </div>
+
+        {catalogue.filter((item) => item.items.some((product) => !product.catalogueOnly)).map((item) => (
+          <div className="products-panel" key={item.slug} id={categoryPanelId(item)} role="group" aria-label={item.name}
+            data-flyout-level="2" hidden={category !== item}
+          >
+            <button className="products-back" type="button" onClick={closeDeepest}>← Back to categories</button>
+            <ul className="products-list">
+              {item.items.filter((product) => !product.catalogueOnly).map((product) => (
+                <li key={product.id}>
+                  {product.variants?.length ? (
+                    <button
+                      type="button"
+                      className="products-item products-opener"
+                      id={openerId(product.id)}
+                      aria-expanded={mode !== null && family === product}
+                      aria-controls={variantPanelId(product)}
+                      onPointerEnter={(event) => {
+                        if (event.pointerType === "mouse" && canHover(2)) chooseFamily(product);
+                      }}
+                      onFocus={() => {
+                        if (isDesktopNavigation() && !restoringFocus.current) chooseFamily(product);
+                      }}
+                      onClick={() => chooseFamily(product, true)}
+                      onKeyDown={(event) => {
+                        if (event.key !== "ArrowRight" || !isDesktopNavigation()) return;
+                        event.preventDefault();
+                        chooseFamily(product, true);
+                      }}
+                    >
+                      {product.navigationLabel ?? product.name}<span className="products-chevron" aria-hidden="true" />
+                    </button>
+                  ) : (
+                    <Link to={cataloguePath(product)} go={go} current={isCurrent(product)} className="products-item">{product.navigationLabel ?? product.name}</Link>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+
+        {catalogueProducts.filter((item) => item.variants?.length).map((item) => (
+          <div className="products-panel" key={item.id} id={variantPanelId(item)} role="group" aria-label={item.name}
+            data-flyout-level="3" hidden={family !== item}
+          >
+            <button className="products-back" type="button" onClick={closeDeepest}>← Back to {category?.name}</button>
+            <ul className="products-list">
+              {item.variants?.map((variant) => (
+                <li key={variant.id}><Link to={cataloguePath(variant)} go={go} current={isCurrent(variant)} className="products-item">{variant.name}</Link></li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -298,6 +328,7 @@ function Header({ go, path }: { go: (to: string) => void; path: string }) {
   const mobileTrigger = useRef<HTMLButtonElement>(null);
   const aboutTrigger = useRef<HTMLButtonElement>(null);
   const productsTrigger = useRef<HTMLButtonElement>(null);
+  const productFlyout = useRef<ProductFlyoutHandle>(null);
 
   const close = () => {
     setDisclosure(null);
@@ -357,6 +388,8 @@ function Header({ go, path }: { go: (to: string) => void; path: string }) {
     };
     const onEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || event.repeat) return;
+      event.preventDefault();
+      if (disclosure?.menu === "products" && productFlyout.current?.closeDeepest()) return;
       if (disclosure) {
         setDisclosure(null);
         trigger?.focus();
@@ -364,7 +397,6 @@ function Header({ go, path }: { go: (to: string) => void; path: string }) {
         setOpen(false);
         mobileTrigger.current?.focus();
       }
-      event.preventDefault();
     };
     document.addEventListener("click", onOutsideClick);
     document.addEventListener("keydown", onEscape);
@@ -435,6 +467,7 @@ function Header({ go, path }: { go: (to: string) => void; path: string }) {
               active={productsActive}
               mode={productsMode}
               trigger={productsTrigger}
+              flyout={productFlyout}
               onOpen={(mode) => openDisclosure("products", mode)}
               onClose={() => closeDisclosure("products")}
             />
@@ -501,13 +534,6 @@ function Button({ to, go, children, secondary = false }: { to: string; go: (to: 
 
 type ProductVisualKind = "pipe" | "fitting" | "other";
 
-type ProductPhotograph = {
-  src: string;
-  alt: string;
-  width: number;
-  height: number;
-};
-
 type CompanyIllustration = {
   filename: string;
   alt: string;
@@ -552,7 +578,7 @@ const companyIllustrations = {
   },
 } satisfies Record<string, CompanyIllustration>;
 
-const categoryPhotos: Partial<Record<ProductCategory, ProductPhotograph>> = {
+const categoryPhotos: Partial<Record<ProductCategory["name"], ProductPhotograph>> = {
   Pipes: {
     src: "/assets/WhatsApp Image 2026-12-08 at 1.26.10 AM.jpeg",
     alt: "Four views of SSV black pipe coils, straight pipes and bundled pipes",
@@ -626,9 +652,8 @@ function CatalogueCard({ to, go, kind, media, label, title, description, action,
   );
 }
 
-function ProductCard({ product, go }: { product: Product; go: (to: string) => void }) {
-  const kind = product.type === "Pipes" ? "pipe" : product.type === "Pipe Fittings" ? "fitting" : "other";
-  return <CatalogueCard to={`/products/${product.slug}`} go={go} kind={kind} label={product.type} title={product.name} action="View product" heading="h2" />;
+function ProductCard({ product, category, go }: { product: Product; category: ProductCategory; go: (to: string) => void }) {
+  return <CatalogueCard to={cataloguePath(product)} go={go} kind={category.visual} media={product.images?.[0]} label={category.name} title={product.name} action="View product" heading="h2" />;
 }
 
 const journeyMilestones = [
@@ -799,10 +824,9 @@ function Home({ go }: { go: (to: string) => void }) {
         <div className="shell">
           <SectionHeading eyebrow="Our Portfolio" title="Engineered for the way water and utilities move." text="Explore a broad, clearly organised range across pipes, fittings and allied products." />
           <div className="category-grid">
-            <CatalogueCard to="/products/pipes" go={go} kind="pipe" media={categoryPhotos.Pipes} label="01 / Pipes" title="Reliable pipe systems for varied applications." description="Seven product categories" action="Explore pipes" />
-            <CatalogueCard to="/products/pipe-fittings" go={go} kind="fitting" media={categoryPhotos["Pipe Fittings"]} label="02 / Pipe Fittings" title="Connections designed to complete the system." description="Seven fitting categories" action="Explore fittings" />
-            <CatalogueCard to="/products/water-tanks" go={go} kind="other" label="03 / Water Tanks" title="Water tanks within the SSV product portfolio." action="Explore water tanks" />
-            <CatalogueCard to="/products/pp-ropes" go={go} kind="other" label="04 / PP Ropes" title="PP ropes for relevant customer requirements." action="Explore PP ropes" />
+            {catalogue.map((category, index) => (
+              <CatalogueCard key={category.slug} to={cataloguePath(category)} go={go} kind={category.visual} media={categoryPhotos[category.name]} label={`0${index + 1} / ${category.name}`} {...category.homepage} />
+            ))}
           </div>
         </div>
       </section>
@@ -944,28 +968,30 @@ function Infrastructure() {
   );
 }
 
-function Products({ go, filter }: { go: (to: string) => void; filter?: ProductCategory }) {
-  const shown = filter ? products.filter(p => p.type === filter) : [];
-  const title = filter || "Products Overview";
+function Products({ go, category }: { go: (to: string) => void; category?: ProductCategory }) {
   return (
     <>
-      <PageHero eyebrow="Product Portfolio" title={title === "Products Overview" ? "One portfolio. Four clear product categories." : title} text={filter ? `Explore the ${filter.toLowerCase()} range. Product specifications will be added from verified technical documentation.` : "Explore pipes, pipe fittings, water tanks and PP ropes across the SSV portfolio."} />
+      <PageHero
+        eyebrow="Product Portfolio"
+        title={category?.name ?? "One portfolio. Four clear product categories."}
+        text={category ? `Explore the ${category.name.toLowerCase()} range. Product specifications will be added from verified technical documentation.` : "Explore pipes, pipe fittings, water tanks and PP ropes across the SSV portfolio."}
+      />
       <section className="section"><div className="shell">
-        {!filter ? (
+        {!category ? (
           <div className="primary-product-grid">
-            {([
-              ["Pipes", "/products/pipes", "Seven pipe product groups for varied system requirements.", "pipe"],
-              ["Pipe Fittings", "/products/pipe-fittings", "Seven fitting groups organised by connection type.", "fitting"],
-              ["Water Tanks", "/products/water-tanks", "A dedicated category for SSV water tank products.", "other"],
-              ["PP Ropes", "/products/pp-ropes", "A dedicated category for SSV PP rope products.", "other"],
-            ] as const).map(([name, href, text, kind], index) => (
-              <CatalogueCard key={name} to={href} go={go} kind={kind} media={name === "Water Tanks" ? companyIllustrations.tanks : categoryPhotos[name]} label={`0${index + 1} / Primary Category`} title={name} description={text} action="Explore category" heading="h2" />
+            {catalogue.map((item, index) => (
+              <CatalogueCard key={item.slug} to={cataloguePath(item)} go={go} kind={item.visual} media={item.slug === "water-tanks" ? companyIllustrations.tanks : categoryPhotos[item.name]} label={`0${index + 1} / Primary Category`} title={item.name} description={item.description} action="Explore category" heading="h2" />
             ))}
           </div>
         ) : (
           <>
-            <div className="product-tabs"><Link to="/products" go={go}>All Categories</Link><Link to="/products/pipes" go={go} current={filter === "Pipes"}>Pipes</Link><Link to="/products/pipe-fittings" go={go} current={filter === "Pipe Fittings"}>Pipe Fittings</Link><Link to="/products/water-tanks" go={go} current={filter === "Water Tanks"}>Water Tanks</Link><Link to="/products/pp-ropes" go={go} current={filter === "PP Ropes"}>PP Ropes</Link></div>
-            <div className="product-grid">{shown.map(p => <ProductCard product={p} go={go} key={p.slug} />)}</div>
+            <div className="product-tabs">
+              <Link to="/products" go={go}>All Categories</Link>
+              {catalogue.map((item) => (
+                <Link key={item.slug} to={cataloguePath(item)} go={go} current={category === item}>{item.name}</Link>
+              ))}
+            </div>
+            <div className="product-grid">{category.items.map((item) => <ProductCard product={item} category={category} go={go} key={item.id} />)}</div>
           </>
         )}
       </div></section>
@@ -973,14 +999,90 @@ function Products({ go, filter }: { go: (to: string) => void; filter?: ProductCa
   );
 }
 
-function ProductDetail({ product }: { product: Product }) {
-  const kind = product.type === "Pipes" ? "pipe" : product.type === "Pipe Fittings" ? "fitting" : "other";
+const detailSections = [
+  { id: "overview", label: "Overview" },
+  { id: "specifications", label: "Specifications" },
+  { id: "applications", label: "Applications" },
+] as const;
+
+function productFragmentTarget() {
+  const fragment = window.location.hash.slice(1);
+  return detailSections.some(({ id }) => id === fragment) ? document.getElementById(fragment) : null;
+}
+
+function ProductDetail({ product, category, go }: { product: Product; category: ProductCategory; go: (to: string) => void }) {
+  const family = catalogueProducts.find((item) => item.variants?.includes(product));
+  const related = catalogueProducts.filter((item) => product.relatedIds?.includes(item.id));
+  const image = product.images?.[0];
+  const specifications = product.specifications ??
+    ["Material / Grade", "Size Range", "Pressure / Class", "Applicable Standard", "Colour / Identification"]
+      .map((label) => ({ label, value: "Pending verification" }));
+
+  useEffect(() => {
+    function revealFragment() {
+      const target = productFragmentTarget();
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: "start", behavior: "instant" });
+    }
+    revealFragment();
+    window.addEventListener("hashchange", revealFragment);
+    return () => window.removeEventListener("hashchange", revealFragment);
+  }, [product.id]);
+
   return (
     <>
-      <section className="detail-hero"><div className="shell detail-grid"><div><span className="eyebrow">{product.type}</span><h1>{product.name}</h1><p>A product in the SSV Pipes and Fittings portfolio. Detailed technical information will be published here once verified.</p></div><div className="detail-visual"><ProductVisual kind={kind} /><small>Representative product visual</small></div></div></section>
+      <section className="detail-hero"><div className="shell detail-grid">
+        <div>
+          <span className="eyebrow">{category.name}</span>
+          <h1>{product.name}</h1>
+          <p>{product.description ?? "A product in the SSV Pipes and Fittings portfolio. Detailed technical information will be published here once verified."}</p>
+          {family && <Link to={cataloguePath(family)} go={go} className="detail-family-link">View all {family.name} variants</Link>}
+        </div>
+        <div className="detail-visual">
+          {image ? <ProductPhoto photo={image} /> : <><ProductVisual kind={category.visual} /><small>Representative product visual</small></>}
+        </div>
+      </div></section>
       <section className="section"><div className="shell detail-content">
-        <aside><span>On this page</span><a href="#overview">Overview</a><a href="#specifications">Specifications</a><a href="#applications">Applications</a></aside>
-        <div><article id="overview"><SectionHeading eyebrow="Product Overview" title={`About ${product.name}`} /><p>Product description and verified performance information will be added from company-approved technical literature.</p></article><article id="specifications"><h2>Specifications</h2><div className="spec-table">{["Material / Grade", "Size Range", "Pressure / Class", "Applicable Standard", "Colour / Identification"].map(x => <div key={x}><span>{x}</span><strong>Pending verification</strong></div>)}</div></article><article id="applications"><h2>Applications</h2><p>Application guidance will be added after review of verified product documentation.</p></article></div>
+        <aside>
+          <span>On this page</span>
+          {detailSections.map(({ id, label }) => (
+            <a key={id} href={`#${id}`} onClick={(event) => {
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+              document.getElementById(id)?.focus({ preventScroll: true });
+            }}>{label}</a>
+          ))}
+        </aside>
+        <div>
+          <article id="overview" tabIndex={-1}>
+            <SectionHeading eyebrow="Product Overview" title={`About ${product.name}`} />
+            <p>{product.description ?? "Product description and verified performance information will be added from company-approved technical literature."}</p>
+            {product.variants && <>
+              <h3>Product variants</h3>
+              <ul className="detail-product-links">{product.variants.map((variant) => (
+                <li key={variant.id}><Link to={cataloguePath(variant)} go={go}>{variant.name}</Link></li>
+              ))}</ul>
+            </>}
+            {related.length > 0 && <>
+              <h3>Related products</h3>
+              <ul className="detail-product-links">{related.map((item) => (
+                <li key={item.id}><Link to={cataloguePath(item)} go={go}>{item.name}</Link></li>
+              ))}</ul>
+            </>}
+          </article>
+          <article id="specifications" tabIndex={-1}>
+            <h2>Specifications</h2>
+            <dl className="spec-table">{specifications.map(({ label, value }) => (
+              <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+            ))}</dl>
+            {product.readiness === "partial" && <p>Additional specifications are pending verification.</p>}
+          </article>
+          <article id="applications" tabIndex={-1}>
+            <h2>Applications</h2>
+            {product.applications ? (
+              <ul>{product.applications.map((application) => <li key={application}>{application}</li>)}</ul>
+            ) : <p>Application guidance will be added after review of verified product documentation.</p>}
+          </article>
+        </div>
       </div></section>
     </>
   );
@@ -1110,7 +1212,7 @@ export default function App() {
   useEffect(() => {
     if (previousPath.current === path) return;
     previousPath.current = path;
-    main.current?.focus({ preventScroll: true });
+    if (!productFragmentTarget()) main.current?.focus({ preventScroll: true });
   }, [path]);
   let page: ReactNode;
   if (path === "/") page = <Home go={go} />;
@@ -1119,13 +1221,13 @@ export default function App() {
   else if (path === "/mission-vision") page = <Mission />;
   else if (path === "/infrastructure") page = <Infrastructure />;
   else if (path === "/products") page = <Products go={go} />;
-  else if (path === "/products/pipes") page = <Products go={go} filter="Pipes" />;
-  else if (path === "/products/pipe-fittings") page = <Products go={go} filter="Pipe Fittings" />;
-  else if (path === "/products/water-tanks") page = <Products go={go} filter="Water Tanks" />;
-  else if (path === "/products/pp-ropes") page = <Products go={go} filter="PP Ropes" />;
   else if (path.startsWith("/products/")) {
-    const product = products.find(p => `/products/${p.slug}` === path);
-    page = product ? <ProductDetail product={product} /> : <NotFound go={go} />;
+    const category = catalogue.find((item) => cataloguePath(item) === path);
+    const product = catalogueProducts.find((item) => cataloguePath(item) === path);
+    const parent = product && catalogue.find((item) => item.slug === product.category);
+    if (category) page = <Products go={go} category={category} />;
+    else if (product && parent) page = <ProductDetail product={product} category={parent} go={go} />;
+    else page = <NotFound go={go} />;
   } else if (path === "/gallery") page = <Gallery />;
   else if (path === "/certifications-awards") page = <Certifications />;
   else if (path === "/contact") page = <Contact />;
