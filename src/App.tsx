@@ -2,6 +2,16 @@ import { type CSSProperties, type ReactNode, type RefObject, useEffect, useRef, 
 
 import { catalogue, cataloguePath, catalogueProducts, type Product, type ProductCategory, type ProductPhotograph } from "./catalogue";
 
+const phoneNumber = "+919028630528";
+const contact = {
+  phoneNumber,
+  call: `tel:${phoneNumber}`,
+  whatsApp: `https://wa.me/${phoneNumber.slice(1)}`,
+  mapLabel: "SSV Piping Industries",
+  mapEmbed: "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3802.9569866765332!2d73.4908456!3d17.6047773!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3bc2097f7916fc35%3A0x6c2a1121c4f0c700!2sSSV%20PIPING%20INDUSTRIES!5e0!3m2!1sen!2sin!4v1797267558372!5m2!1sen!2sin",
+  directions: "https://www.google.com/maps/dir/?api=1&destination=SSV+Piping+Industries%2C+Lote-Parshuram+MIDC%2C+Khed%2C+Ratnagiri%2C+Maharashtra",
+};
+
 const aboutMenu = [
   ["About Us", "/about"],
   ["Our Journey", "/journey"],
@@ -64,12 +74,12 @@ function Link({
   );
 }
 
-function PipingIndustriesLogo({ className, imageClassName }: { className?: string; imageClassName?: string }) {
+function PipingIndustriesLogo({ className, imageClassName, src = "/assets/ssv-piping-industries.png" }: { src?: string; className?: string; imageClassName?: string }) {
   return (
     <a href="https://ssvpiping.com/" target="_blank" rel="noopener noreferrer" className={className}>
       <img
         className={imageClassName}
-        src="/assets/ssv-piping-industries.png"
+        src={src}
         alt="SSV Piping Industries — Strong Products, Trusted Solutions (opens in a new tab)"
       />
     </a>
@@ -80,9 +90,9 @@ function Brand({ go }: { go: (to: string) => void }) {
   return (
     <div className="brand">
       <Link to="/" go={go} className="official-logo">
-        <img src="/assets/ssv-pipes-fittings.jpg" alt="SSV Pipes and Fittings Private Limited" />
+        <img src="/assets/ssv-pipes-fittings-official-footer-white-text.png" alt="SSV Pipes and Fittings Private Limited" />
       </Link>
-      <PipingIndustriesLogo className="official-logo" />
+      <PipingIndustriesLogo src="/assets/ssv-piping-industries-official-footer-white-text.png" className="official-logo" />
     </div>
   );
 }
@@ -91,9 +101,9 @@ function HeaderLogos({ go }: { go: (to: string) => void }) {
   return (
     <div className="header-logos">
       <Link to="/" go={go} className="header-logo">
-        <img src="/assets/ssv-pipes-fittings.jpg" alt="SSV Pipes and Fittings Private Limited — Strong Products, Strong System, Strong Future" />
+        <img src="/assets/ssv-pipes-fittings-trim.webp" alt="SSV Pipes and Fittings Private Limited — Strong Products, Strong System, Strong Future" />
       </Link>
-      <PipingIndustriesLogo className="header-logo" />
+      <PipingIndustriesLogo src="/assets/ssv-piping-industries-trim.webp" className="header-logo" />
     </div>
   );
 }
@@ -335,12 +345,6 @@ function Header({ go, path }: { go: (to: string) => void; path: string }) {
 
   return (
     <>
-      <div className="topbar">
-        <div className="shell topbar-inner">
-          <span>Manufacturing since 2012</span>
-          <span>Lote-Parshuram MIDC, Maharashtra, India</span>
-        </div>
-      </div>
       <header className="header" onBlur={(event) => {
         if (open && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) close();
       }}>
@@ -432,6 +436,7 @@ function Footer({ go }: { go: (to: string) => void }) {
           <h2>Reach us</h2>
           <p>Lote-Parshuram MIDC,<br />Khed, Ratnagiri,<br />Maharashtra, India</p>
           <Link to="/contact" go={go} className="footer-contact">Contact SSV <Arrow /></Link>
+          <a href={contact.directions} target="_blank" rel="noopener noreferrer">Get Directions <Arrow /></a>
         </div>
       </div>
       <div className="shell footer-bottom">
@@ -458,8 +463,9 @@ function Button({ to, go, children, secondary = false }: { to: string; go: (to: 
 
 type ProductVisualKind = "pipe" | "fitting" | "other";
 
-type CompanyIllustration = {
+type CompanyImage = {
   filename: string;
+  isIllustration?: boolean;
   alt: string;
   caption: string;
 };
@@ -467,40 +473,41 @@ type CompanyIllustration = {
 const companyIllustrations = {
   entrance: {
     filename: "file_000000005a448207b21c6251617b82f6.png",
-    alt: "Illustrated gated industrial entrance with a guard booth and SSV Piping Industries sign",
+    alt: "Gated industrial entrance with a guard booth and SSV Piping Industries sign",
     caption: "Industrial entrance",
   },
   exterior: {
     filename: "file_00000000ef988211903b6f17f9aa714f.png",
-    alt: "Illustrated blue and white industrial building with an SSV Piping Industries sign",
-    caption: "Industrial building exterior",
+    alt: "Blue and white industrial building with an SSV Piping Industries sign",
+    caption: "Industrial building with SSV Piping Industries signage.",
   },
   production: {
     filename: "file_0000000054788207aea0f95202168a8b.png",
-    alt: "Illustrated production floor with orange hoppers and processing equipment",
+    alt: "Production floor with orange hoppers and processing equipment",
     caption: "Production floor",
   },
   productionLine: {
     filename: "file_000000008b0882078e130668994841e5.png",
-    alt: "Illustrated side view of a blue and white production line",
-    caption: "Production line",
+    alt: "Side view of a blue and white production line",
+    caption: "Production line.",
   },
   machinery: {
     filename: "file_0000000031208211bbf6d2b13f773758.png",
-    alt: "Illustrated close view of blue and white manufacturing machinery",
+    alt: "Close view of blue and white manufacturing machinery",
     caption: "Manufacturing equipment",
   },
   fittings: {
     filename: "file_000000001fa88207bc6aac164241c332.png",
-    alt: "Illustrated crate of blue and black tee fittings",
-    caption: "Tee fittings",
+    alt: "Crate of blue and black tee fittings",
+    caption: "Tee Fittings",
   },
   tanks: {
+    isIllustration: true,
     filename: "file_00000000e9348211af27dd72fa04e484.png",
     alt: "Illustrated row of white cylindrical tanks with MAYUR lettering",
     caption: "Water tanks",
   },
-} satisfies Record<string, CompanyIllustration>;
+} satisfies Record<string, CompanyImage>;
 
 const categoryPhotos: Partial<Record<ProductCategory["name"], ProductPhotograph>> = {
   Pipes: {
@@ -508,6 +515,12 @@ const categoryPhotos: Partial<Record<ProductCategory["name"], ProductPhotograph>
     alt: "Four views of SSV black pipe coils, straight pipes and bundled pipes",
     width: 1254,
     height: 1254,
+  },
+  "Water Tanks": {
+    src: `/assets/company%20photo/${companyIllustrations.tanks.filename}`,
+    alt: companyIllustrations.tanks.alt,
+    width: 1448,
+    height: 1086,
   },
   "Pipe Fittings": {
     src: "/assets/WhatsApp Image 2026-12-08 at 1.37.14 AM.jpeg",
@@ -532,12 +545,12 @@ function ProductPhoto({ photo }: { photo: ProductPhotograph }) {
   );
 }
 
-function IllustrationFigure({ illustration }: { illustration: CompanyIllustration }) {
+function IllustrationFigure({ illustration }: { illustration: CompanyImage }) {
   const { filename, alt, caption } = illustration;
   return (
     <figure className="company-illustration">
       <ProductPhoto photo={{ src: `/assets/company%20photo/${filename}`, alt, width: 1448, height: 1086 }} />
-      <figcaption><strong>AI-generated illustration</strong> · {caption}</figcaption>
+      <figcaption>{illustration.isIllustration && <><strong>AI-generated illustration</strong> · </>}{caption}</figcaption>
     </figure>
   );
 }
@@ -554,7 +567,8 @@ function CatalogueCard({ to, go, kind, media, label, title, description, action,
   to: string;
   go: (to: string) => void;
   kind: ProductVisualKind;
-  media?: ProductPhotograph | CompanyIllustration;
+  media?: ProductPhotograph | CompanyImage;
+
   label: string;
   title: string;
   description?: string;
@@ -771,7 +785,15 @@ function Home({ go }: { go: (to: string) => void }) {
 
       <section className="section section-feature infrastructure-preview">
         <div className="shell split media-split">
-          <div className="industrial-media"><div className="rings" /><span>Manufacturing<br />at the core</span></div>
+          <img
+            className="block h-auto w-full"
+            src={`/assets/company%20photo/${companyIllustrations.exterior.filename}`}
+            alt={companyIllustrations.exterior.alt}
+            width={1448}
+            height={1086}
+            loading="lazy"
+            decoding="async"
+          />
           <div>
             <SectionHeading eyebrow="Infrastructure" title="A focused industrial base in Lote-Parshuram MIDC." text="Our location in Khed, Ratnagiri places manufacturing at the centre of the organisation. Explore the areas that support production, quality and dispatch." />
             <ul className="check-list"><li>Manufacturing facilities</li><li>Production machinery</li><li>Quality control areas</li><li>Product handling and dispatch</li></ul>
@@ -804,9 +826,20 @@ function GalleryPreview({ go }: { go: (to: string) => void }) {
           <Button to="/gallery" go={go} secondary>View gallery</Button>
         </div>
         <div className="gallery-mosaic">
-          {["Factory", "Manufacturing Machinery", "Products", "Laboratory", "Office"].map((item, index) => (
-            <div className={`gallery-placeholder item-${index + 1}`} key={item}><ProductVisual kind={index === 2 ? "pipe" : index === 1 ? "fitting" : "other"} /><span>{item}</span><small>Company photograph placeholder</small></div>
-          ))}
+          {galleryCategories.filter((category) => category !== "All").map((category, index) => {
+            const item = galleryItems.find((entry) => entry.category === category);
+            if (!item) return null;
+            const image = "photo" in item ? item.photo : {
+              src: `/assets/company%20photo/${item.illustration.filename}`,
+              alt: item.illustration.alt,
+            };
+            return (
+              <figure className={`gallery-tile item-${index + 1}`} key={category}>
+                <img src={image.src} alt={image.alt} loading="lazy" decoding="async" />
+                <figcaption>{category}</figcaption>
+              </figure>
+            );
+          })}
         </div>
       </div>
     </section>
@@ -858,6 +891,23 @@ function Mission() {
   );
 }
 
+const factoryFloorPhoto = {
+  src: "/assets/company-photographs/factory-floor.png",
+  alt: "Wide view of the factory floor with production equipment and stored materials.",
+  width: 1408,
+  height: 1056,
+};
+
+const laboratoryPhoto = {
+  caption: "Laboratory workbenches and testing equipment",
+  photo: {
+    src: "/assets/company-photographs/laboratory.png",
+    alt: "Laboratory workbenches, monitors and testing equipment.",
+    width: 1408,
+    height: 1056,
+  },
+};
+
 function Infrastructure() {
   return (
     <>
@@ -865,23 +915,28 @@ function Infrastructure() {
       <section className="section">
         <div className="shell">
           <div className="split media-split">
-            <SectionHeading eyebrow="Manufacturing Facilities" title="A structured industrial environment." text="Detailed facility and equipment information will be added as verified company records become available." />
+            <SectionHeading eyebrow="Manufacturing Facilities" title="A structured industrial environment." />
             <IllustrationFigure illustration={companyIllustrations.exterior} />
           </div>
           <div className="facility-grid">
             {([
-              { title: "Production areas", illustration: companyIllustrations.production },
+              { title: "Production areas", photograph: { photo: factoryFloorPhoto, caption: "Manufacturing floor and production equipment." } },
               { title: "Manufacturing machinery", illustration: companyIllustrations.productionLine },
-              { title: "Quality control area", kind: "pipe" },
+              { title: "Quality control area", photograph: { ...laboratoryPhoto, caption: laboratoryPhoto.caption + "." } },
               { title: "Material handling", kind: "fitting" },
               { title: "Product storage", kind: "pipe" },
               { title: "Dispatch operations", kind: "fitting" },
             ] as const).map((area, index) => (
               <div key={area.title}>
                 <span>0{index + 1}</span>
-                {"illustration" in area ? <IllustrationFigure illustration={area.illustration} /> : <ProductVisual kind={area.kind} />}
+                {"illustration" in area ? <IllustrationFigure illustration={area.illustration} /> : "photograph" in area ? (
+                  <figure className="company-illustration">
+                    <ProductPhoto photo={area.photograph.photo} />
+                    <figcaption>{area.photograph.caption}</figcaption>
+                  </figure>
+                ) : <ProductVisual kind={area.kind} />}
                 <h3>{area.title}</h3>
-                <p>Verified facility details and authentic company photography can be placed here.</p>
+                {"kind" in area && <p>Operational details pending confirmation.</p>}
               </div>
             ))}
           </div>
@@ -898,13 +953,13 @@ function Products({ go, category }: { go: (to: string) => void; category?: Produ
       <PageHero
         eyebrow="Product Portfolio"
         title={category?.name ?? "One portfolio. Four clear product categories."}
-        text={category ? `Explore the ${category.name.toLowerCase()} range. Product specifications will be added from verified technical documentation.` : "Explore pipes, pipe fittings, water tanks and PP ropes across the SSV portfolio."}
+        text={category?.slug === "pipes" ? "SSV supplies pipes for water distribution, irrigation, gas networks, cable protection and plumbing." : category?.slug === "pipe-fittings" ? "Explore seven fitting groups, their available configurations and applications." : category ? `Explore the ${category.name.toLowerCase()} range. Product specifications will be added from verified technical documentation.` : "Explore pipes, pipe fittings, water tanks and PP ropes across the SSV portfolio."}
       />
       <section className="section"><div className="shell">
         {!category ? (
           <div className="primary-product-grid">
             {catalogue.map((item, index) => (
-              <CatalogueCard key={item.slug} to={cataloguePath(item)} go={go} kind={item.visual} media={item.slug === "water-tanks" ? companyIllustrations.tanks : categoryPhotos[item.name]} label={`0${index + 1} / Primary Category`} title={item.name} description={item.description} action="Explore category" heading="h2" />
+              <CatalogueCard key={item.slug} to={cataloguePath(item)} go={go} kind={item.visual} media={categoryPhotos[item.name]} label={`0${index + 1} / Primary Category`} title={item.name} description={item.description} action="Explore category" heading="h2" />
             ))}
           </div>
         ) : (
@@ -927,6 +982,7 @@ const detailSections = [
   { id: "overview", label: "Overview" },
   { id: "specifications", label: "Specifications" },
   { id: "applications", label: "Applications" },
+  { id: "available-fittings", label: "Available Fittings" },
 ] as const;
 
 function productFragmentTarget() {
@@ -938,6 +994,7 @@ function ProductDetail({ product, category, go }: { product: Product; category: 
   const family = catalogueProducts.find((item) => item.variants?.includes(product));
   const related = catalogueProducts.filter((item) => product.relatedIds?.includes(item.id));
   const image = product.images?.[0];
+  const sections = detailSections.filter(({ id }) => id !== "available-fittings" || product.availableFittings?.length);
   const specifications = product.specifications ??
     ["Material / Grade", "Size Range", "Pressure / Class", "Applicable Standard", "Colour / Identification"]
       .map((label) => ({ label, value: "Pending verification" }));
@@ -959,7 +1016,7 @@ function ProductDetail({ product, category, go }: { product: Product; category: 
         <div>
           <span className="eyebrow">{category.name}</span>
           <h1>{product.name}</h1>
-          <p>{product.description ?? "A product in the SSV Pipes and Fittings portfolio. Detailed technical information will be published here once verified."}</p>
+          <p>{product.heroDescription ?? product.description ?? "A product in the SSV Pipes and Fittings portfolio. Detailed technical information will be published here once verified."}</p>
           {family && <Link to={cataloguePath(family)} go={go} className="detail-family-link">View all {family.name} variants</Link>}
         </div>
         <div className="detail-visual">
@@ -969,7 +1026,7 @@ function ProductDetail({ product, category, go }: { product: Product; category: 
       <section className="section"><div className="shell detail-content">
         <aside>
           <span>On this page</span>
-          {detailSections.map(({ id, label }) => (
+          {sections.map(({ id, label }) => (
             <a key={id} href={`#${id}`} onClick={(event) => {
               if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
               document.getElementById(id)?.focus({ preventScroll: true });
@@ -980,6 +1037,10 @@ function ProductDetail({ product, category, go }: { product: Product; category: 
           <article id="overview" tabIndex={-1}>
             <SectionHeading eyebrow="Product Overview" title={`About ${product.name}`} />
             <p>{product.description ?? "Product description and verified performance information will be added from company-approved technical literature."}</p>
+            {product.keyFeatures?.length ? <>
+              <h3>Key Features</h3>
+              <ul className="fitting-list">{product.keyFeatures.map((feature) => <li key={feature}>{feature}</li>)}</ul>
+            </> : product.availableFittings && <p>Key features pending verification.</p>}
             {product.variants && <>
               <h3>Product variants</h3>
               <ul className="detail-product-links">{product.variants.map((variant) => (
@@ -1004,8 +1065,14 @@ function ProductDetail({ product, category, go }: { product: Product; category: 
             <h2>Applications</h2>
             {product.applications ? (
               <ul>{product.applications.map((application) => <li key={application}>{application}</li>)}</ul>
-            ) : <p>Application guidance will be added after review of verified product documentation.</p>}
+            ) : <p>{product.availableFittings ? "Pending verification" : "Application guidance will be added after review of verified product documentation."}</p>}
           </article>
+          {product.availableFittings?.length ? (
+            <article id="available-fittings" tabIndex={-1}>
+              <h2>Available Fittings</h2>
+              <ul className="fitting-list">{product.availableFittings.map((name) => <li key={name}>{name}</li>)}</ul>
+            </article>
+          ) : null}
         </div>
       </div></section>
     </>
@@ -1037,6 +1104,32 @@ const galleryItems = [
     },
   },
   { category: "Products", illustration: companyIllustrations.fittings },
+  { category: "Laboratory", ...laboratoryPhoto },
+  {
+    category: "Factory",
+    caption: "Manufacturing floor and production equipment",
+    photo: factoryFloorPhoto,
+  },
+  {
+    category: "Office",
+    caption: "Reception area with SSV Piping Industries signage.",
+    photo: {
+      src: "/assets/company-photographs/office-reception.png",
+      alt: "Reception counter beneath an SSV Piping Industries sign beside a display of pipe fittings and framed documents.",
+      width: 1408,
+      height: 1056,
+    },
+  },
+  {
+    category: "Office",
+    caption: "Office workspace and visitor seating",
+    photo: {
+      src: "/assets/company-photographs/office-workspace.png",
+      alt: "Wooden desk with a laptop, visitor chairs and a wall map beside wood-trimmed doors.",
+      width: 1408,
+      height: 1056,
+    },
+  },
 ] as const;
 
 function Gallery() {
@@ -1046,7 +1139,7 @@ function Gallery() {
   const emptyMessage = "No photographs are available in this category yet.";
   return (
     <>
-      <PageHero eyebrow="Gallery" title="A closer look at the SSV manufacturing environment." text="A responsive framework ready for authentic company facility, machinery, product, laboratory and office photography." />
+      <PageHero eyebrow="Gallery" title="A closer look at the SSV manufacturing environment." text="Explore photographs of the factory floor, manufacturing equipment, products, laboratory and offices." />
       <section className="section gallery-section">
         <div className="shell">
           <div className="gallery-filters" role="group" aria-label="Filter gallery">
@@ -1076,7 +1169,6 @@ function Gallery() {
               </div>
             )}
           </div>
-          {filter === "All" && <p className="gallery-note">Facility, machinery, laboratory and office photographs will be added when available.</p>}
         </div>
       </section>
     </>
@@ -1092,11 +1184,28 @@ function Certifications() {
   );
 }
 
+function FloatingContactActions({ go, path }: { go: (to: string) => void; path: string }) {
+  return (
+    <nav className="floating-contact" aria-label="Contact shortcuts">
+      <a className="floating-chat" href={contact.whatsApp} target="_blank" rel="noopener noreferrer"
+        aria-label="Chat with SSV on WhatsApp">
+        <span className="contact-artwork"><img src="/assets/contact/whatsapp-icon.jpg" alt="" /></span>
+        <span className="contact-tooltip" aria-hidden="true">Chat on WhatsApp</span>
+      </a>
+      <Link className="floating-contact-link" to="/contact" go={go} current={path === "/contact"}>
+        <span className="contact-artwork"><img src="/assets/contact/contact-icon.png" alt="" /></span>
+        <span className="sr-only">Contact Us</span>
+        <span className="contact-tooltip" aria-hidden="true">Contact Us</span>
+      </Link>
+    </nav>
+  );
+}
+
 function Contact() {
   return (
     <>
-      <PageHero eyebrow="Contact Us" title="Contact SSV." text="Find contact information and the location of our manufacturing facility." />
-      <section className="section"><div className="shell">
+      <PageHero eyebrow="Contact Us" title="Contact SSV." text="Contact SSV Pipes and Fittings Private Limited by phone or WhatsApp." />
+      <section className="section"><div className="shell contact-layout">
         <div className="contact-info">
           <SectionHeading eyebrow="Reach SSV" title="Manufacturing in Maharashtra." />
           <div className="contact-block">
@@ -1105,20 +1214,22 @@ function Contact() {
           </div>
           <div className="contact-block">
             <span>Phone</span>
-            <p>Company phone number to be added</p>
-          </div>
-          <div className="contact-block">
-            <span>Email</span>
-            <p>Company email address to be added</p>
+            <p>{contact.phoneNumber}</p>
           </div>
           <div className="quick-actions">
-            <button disabled>Call SSV</button>
-            <button disabled>WhatsApp</button>
-            <a href="https://maps.google.com" target="_blank" rel="noreferrer">Open Google Maps <Arrow /></a>
+            <a href={contact.call}>Call SSV</a>
+            <a href={contact.whatsApp} target="_blank" rel="noopener noreferrer">WhatsApp</a>
           </div>
         </div>
+        <figure className="contact-map">
+          <figcaption>Map location: {contact.mapLabel}</figcaption>
+          <div className="contact-map-frame">
+            <iframe src={contact.mapEmbed} width="100%" height="100%" loading="lazy" allowFullScreen
+              referrerPolicy="strict-origin-when-cross-origin" title={`Google map showing ${contact.mapLabel} location`} />
+          </div>
+          <a href={contact.directions} target="_blank" rel="noopener noreferrer">Get Directions <Arrow /></a>
+        </figure>
       </div></section>
-      <section className="map-section"><div className="shell"><span>Lote-Parshuram MIDC</span><strong>Khed • Ratnagiri • Maharashtra</strong><a href="https://maps.google.com" target="_blank" rel="noreferrer">View location placeholder <Arrow /></a></div></section>
       <section className="social-strip"><div className="shell"><span>Social channels</span><p>LinkedIn, Facebook, Instagram and YouTube links to be added.</p></div></section>
     </>
   );
@@ -1162,6 +1273,7 @@ export default function App() {
       <Header go={go} path={path} />
       <main id="main-content" ref={main} tabIndex={-1}>{page}</main>
       <Footer go={go} />
+      <FloatingContactActions go={go} path={path} />
     </>
   );
 }
